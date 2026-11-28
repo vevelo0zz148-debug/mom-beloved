@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Heart Protocol — mom love u all</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050507;
+      color: #f4f4f8;
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas#heart-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    .center-ui {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      pointer-events: none;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .sys-lines {
+      font-size: clamp(10px, 1.5vw, 13px);
+      color: rgba(215, 215, 230, 0.6);
+      margin-bottom: 16px;
+      line-height: 1.65;
+    }
+
+    .intro-title {
+      max-width: min(85vw, 560px);
+      font-size: clamp(20px, 3.8vw, 36px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(255, 90, 130, 0.5), 0 0 36px rgba(255, 45, 95, 0.28);
+      margin-bottom: 18px;
+    }
+
+    .decrypt-btn {
+      pointer-events: auto;
+      background: rgba(175, 22, 50, 0.9);
+      color: #ffe8ee;
+      border: 1px solid rgba(255, 110, 145, 0.8);
+      border-radius: 6px;
+      padding: 10px 20px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(11px, 1.5vw, 13px);
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(255, 42, 85, 0.5);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .decrypt-btn:hover {
+      background: rgba(215, 32, 66, 1);
+      transform: scale(1.04);
+    }
+
+    .sub-hint {
+      margin-top: 10px;
+      font-size: clamp(10px, 1.3vw, 11px);
+      color: rgba(200, 200, 215, 0.45);
+      letter-spacing: 0.08em;
+    }
+
+    .hidden-ui {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="heart-canvas"></canvas>
+
+  <div class="center-ui" id="centerUi">
+    <div class="sys-lines">
+      <div>[system] Initializing heart.PROTOCOL_v2...</div>
+      <div>&gt; One encrypted package found for you.</div>
+    </div>
+
+    <div class="intro-title">mom love u all</div>
+
+    <button class="decrypt-btn" id="decryptBtn" type="button">DECRYPT MESSAGE</button>
+    <div class="sub-hint">(or just click anywhere)</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("heart-canvas");
+    const ctx = canvas.getContext("2d");
+    const centerUiEl = document.getElementById("centerUi");
+    const decryptBtnEl = document.getElementById("decryptBtn");
+
+    const PHRASE = "I love u";
+
+    let w = 0;
+    let h = 0;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let decrypted = false;
+    let revealProgress = 0;
+
+    const heartWords = [];
+
+    function resize() {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildTrueHeartWords();
+    }
+
+    function sampleHeartContour() {
+      const pts = [];
+      const steps = 800;
+      for (let i = 0; i < steps; i++) {
+        const u = (i / steps) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(u), 3);
+        const hy =
+          13 * Math.cos(u) -
+          5 * Math.cos(2 * u) -
+          2 * Math.cos(3 * u) -
+          Math.cos(4 * u);
+        pts.push({ hx, hy });
+      }
+      return pts;
+    }
+
+    function buildTrueHeartWords() {
+      const sizeRef = Math.min(w * 0.84, h * 0.8, 520);
+      const fontSize = Math.max(7.5, Math.min(10, Math.round(sizeRef / 56)));
+
+      ctx.font = `700 ${fontSize}px "Courier New", Courier, monospace`;
+      const phraseW = ctx.measureText(PHRASE).width;
+      const stepX = phraseW * 0.82;
+      const stepY = fontSize * 1.12;
+
+      const scaleX = (sizeRef * 0.52) / 16;
+      const scaleY = (sizeRef * 0.46) / 15.5;
+
+      const contour = sampleHeartContour();
+      const topY = -16.8 * scaleY;
+      const botY = 13.8 * scaleY;
+
+      const newWords = [];
+      let idx = 0;
+
+      for (let py = topY; py <= botY; py += stepY) {
+        const hy = -py / scaleY;
+        const xsAtRow = [];
+
+        for (let i = 0; i < contour.length; i++) {
+          const p1 = contour[i];
+          const p2 = contour[(i + 1) % contour.length];
+          if ((p1.hy <= hy && p2.hy >= hy) || (p2.hy <= hy && p1.hy >= hy)) {
+            const dy = p2.hy - p1.hy;
+            const ratio = Math.abs(dy) < 1e-6 ? 0.5 : (hy - p1.hy) / dy;
+            const hxInterp = p1.hx + (p2.hx - p1.hx) * ratio;
+            xsAtRow.push(hxInterp * scaleX);
+          }
+        }
+
+        if (xsAtRow.length < 2) continue;
+        xsAtRow.sort((a, b) => a - b);
+
+        const intervals = [];
+        for (let i = 0; i + 1 < xsAtRow.length; i += 2) {
+          const left = xsAtRow[i];
+          const right = xsAtRow[i + 1];
+          if (right - left >= phraseW * 0.5) {
+            if (intervals.length > 0 && left - intervals[intervals.length - 1].right < stepX * 0.7) {
+              intervals[intervals.length - 1].right = Math.max(intervals[intervals.length - 1].right, right);
+            } else {
+              intervals.push({ left, right });
+            }
+          }
+        }
+
+        for (const iv of intervals) {
+          const span = iv.right - iv.left;
+          const countInSpan = Math.max(1, Math.floor(span / stepX) + 1);
+          const actualStep = countInSpan > 1 ? span / (countInSpan - 1) : 0;
+
+          for (let k = 0; k < countInSpan; k++) {
+            const px = countInSpan === 1 ? (iv.left + iv.right) * 0.5 : iv.left + k * actualStep;
+            const isEdge = k === 0 || k === countInSpan - 1;
+            const existing = heartWords[idx];
+
+            newWords.push({
+              startX: existing ? existing.startX : Math.random() * (w || 800),
+              startY: existing ? existing.startY : Math.random() * (h || 600),
+              x: existing ? existing.x : 0,
+              y: existing ? existing.y : 0,
+              targetX: px,
+              targetY: py + sizeRef * 0.04,
+              fontSize,
+              isEdge,
+              phase: idx * 0.22
+            });
+            idx++;
+          }
+        }
+      }
+
+      heartWords.length = 0;
+      heartWords.push(...newWords);
+    }
+
+    function triggerDecrypt() {
+      if (decrypted) return;
+      decrypted = true;
+      centerUiEl.classList.add("hidden-ui");
+    }
+
+    function render(now) {
+      const elapsed = now * 0.001;
+
+      if (decrypted && revealProgress < 1) {
+        revealProgress = Math.min(1, revealProgress + 0.025);
+      }
+
+      ctx.fillStyle = "rgba(5, 5, 7, 0.35)";
+      ctx.fillRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const beat = decrypted ? 1 + Math.sin(elapsed * 3.2) * 0.022 : 1;
+
+      if (revealProgress > 0.02) {
+        const glowR = Math.max(165, Math.min(w, h) * 0.39);
+        const rad = ctx.createRadialGradient(cx, cy, 12, cx, cy, glowR);
+        rad.addColorStop(0, `rgba(255, 45, 95, ${0.25 * revealProgress})`);
+        rad.addColorStop(0.55, `rgba(195, 22, 65, ${0.11 * revealProgress})`);
+        rad.addColorStop(1, "rgba(5, 5, 7, 0)");
+        ctx.fillStyle = rad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < heartWords.length; i++) {
+        const item = heartWords[i];
+        const pulse = 0.74 + 0.26 * Math.sin(elapsed * 2.4 + item.phase);
+
+        if (!decrypted) {
+          item.x = item.startX + Math.sin(elapsed * 0.65 + item.phase) * 14;
+          item.y = item.startY + Math.cos(elapsed * 0.55 + item.phase) * 14;
+
+          ctx.save();
+          ctx.font = `600 ${item.fontSize}px "Courier New", Courier, monospace`;
+          ctx.fillStyle = `rgba(220, 55, 95, ${0.14 * pulse})`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(PHRASE, item.x, item.y);
+          ctx.restore();
+        } else {
+          const ease = 1 - Math.pow(1 - revealProgress, 3);
+          const destX = cx + item.targetX * beat;
+          const destY = cy + item.targetY * beat;
+
+          item.x = item.startX + (destX - item.startX) * ease;
+          item.y = item.startY + (destY - item.startY) * ease;
+
+          const alpha = (item.isEdge ? 0.92 + 0.08 * pulse : 0.68 + 0.22 * pulse) * revealProgress;
+          const green = item.isEdge ? Math.round(72 + 35 * pulse) : Math.round(48 + 30 * pulse);
+          const blue = item.isEdge ? Math.round(118 + 42 * pulse) : Math.round(82 + 35 * pulse);
+
+          ctx.save();
+          ctx.font = `700 ${item.fontSize}px "Courier New", Courier, monospace`;
+          ctx.fillStyle = `rgba(255, ${green}, ${blue}, ${alpha.toFixed(3)})`;
+          ctx.shadowColor = "rgba(255, 50, 95, 0.55)";
+          ctx.shadowBlur = item.isEdge ? 7 : 3;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(PHRASE, item.x, item.y);
+          ctx.restore();
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    decryptBtnEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      triggerDecrypt();
+    });
+
+    window.addEventListener("pointerdown", () => {
+      triggerDecrypt();
+    });
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
